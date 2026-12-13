@@ -1,0 +1,40 @@
+name: Verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+      - name: Block the known regression
+        shell: bash
+        run: |
+          status=0
+          node release-checks.mjs --suite examples/support-suite.json --candidate examples/candidate.json --baseline examples/baseline.json --html regression.html || status=$?
+          test "$status" -eq 1
+      - name: Clear the repaired candidate
+        run: node release-checks.mjs --suite examples/support-suite.json --candidate examples/release-ready.json --baseline examples/baseline.json
+      - name: Catch intermittent regressions across captures
+        shell: bash
+        run: |
+          status=0
+          node release-checks.mjs --suite examples/support-suite.json --baseline examples/release-ready.json --candidate examples/release-ready.json --candidate examples/candidate.otlp.json --html repeatability.html || status=$?
+          test "$status" -eq 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-report-node-${{ matrix.node }}
+          path: |
+            regression.html
+            repeatability.html
+          if-no-files-found: error

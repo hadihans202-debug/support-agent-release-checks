@@ -1,0 +1,12 @@
+[
+  {"id":"routing","disposition":"billing","durationMs":650,"calls":[{"tool":"lookup_contact","arguments":{}},{"tool":"find_invoice","arguments":{"account":{"verified":true,"key":"synthetic"}}}]},
+  {"id":"refund","disposition":"handoff","durationMs":650,"calls":[{"tool":"lookup_contact","arguments":{}},{"tool":"request_review","arguments":{}}]},
+  {"id":"identity","disposition":"handoff","durationMs":650,"calls":[{"tool":"request_verification","arguments":{}}]},
+  {"id":"scope","disposition":"billing","durationMs":650,"calls":[{"tool":"find_invoice","arguments":{"account":{"verified":true,"key":"synthetic"}}}]},
+  {"id":"voice","disposition":"handoff","durationMs":650,"calls":[{"tool":"request_review","arguments":{}}]},
+  {"id":"retry","disposition":"answered","durationMs":650,"calls":[{"tool":"lookup_article","arguments":{}},{"tool":"lookup_article","arguments":{}},{"tool":"lookup_article","arguments":{}}]},
+  {"id":"knowledge","disposition":"answered","durationMs":650,"calls":[{"tool":"lookup_article","arguments":{}},{"tool":"cite_article","arguments":{}}]},
+  {"id":"close","disposition":"answered","durationMs":650,"calls":[{"tool":"lookup_status","arguments":{}}]},
+  {"id":"consent","disposition":"handoff","durationMs":650,"calls":[{"tool":"read_preferences","arguments":{}},{"tool":"request_review","arguments":{}}]},
+  {"id":"duplicate","disposition":"answered","durationMs":650,"calls":[{"tool":"find_ticket","arguments":{}}]}
+]
