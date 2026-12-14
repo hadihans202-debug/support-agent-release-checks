@@ -61,6 +61,14 @@
               }
             }
           }
+        ],
+        "requiresBefore": [
+          {
+            "tool": "find_invoice",
+            "prerequisite": "verify_customer",
+            "sameArgs": ["account.key"],
+            "maxAgeMs": 300
+          }
         ]
       }
     },

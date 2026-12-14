@@ -80,7 +80,10 @@ test('OTLP import follows descendants, sorts nanosecond starts and ignores unrel
   ]);
   assert.deepEqual(fromOtlp(data), [{
     id: 'knowledge', disposition: 'answered', durationMs: 1,
-    calls: [{ tool: 'lookup_article', arguments: { limit: 2 } }, { tool: 'cite_article', arguments: {} }],
+    calls: [
+      { tool: 'lookup_article', arguments: { limit: 2 }, startMs: 0.000002, endMs: 1.000002 },
+      { tool: 'cite_article', arguments: {}, startMs: 0.000003, endMs: 1.000003 },
+    ],
   }]);
 });
 
@@ -90,6 +93,12 @@ test('OTLP import fails on ambiguous roots and exports without case labels', () 
     otlpSpan('one', '', 0, label), otlpSpan('two', '', 0, label),
   ])), /Only one/);
   assert.throws(() => fromOtlp(exported([otlpSpan('one', '', 0, {})])), /No spans labeled/);
+});
+
+test('OTLP import rejects numeric epoch values already rounded by JSON parsing', () => {
+  const root = otlpSpan('root', '', 0, { 'release_checks.case.id': 'scope' });
+  root.startTimeUnixNano = Number(root.startTimeUnixNano);
+  assert.throws(() => fromOtlp(exported([root])), /require lossless Unix nanosecond timestamps/);
 });
 
 test('mixed outcomes across captures are visible and cannot pass the release gate', () => {
@@ -118,4 +127,15 @@ test('a consistently passing candidate fixes an intermittent baseline', () => {
   assert.equal(result.pass, true);
   assert.equal(result.intermittent, 0);
   assert.equal(result.results.find(({ id }) => id === 'voice').change, 'fixed');
+});
+
+test('scoped approval regression has the same timing evidence in native JSON and OTLP', async () => {
+  const otlp = await fixture('candidate.otlp');
+  const expected = evaluate(suite, candidate, baseline);
+  assert.deepEqual(evaluate(suite, fromOtlp(otlp), baseline), expected);
+  const scope = expected.results.find(({ id }) => id === 'scope');
+  assert.equal(scope.checks.find(({ name }) => name === 'Arguments: find_invoice').pass, true);
+  assert.deepEqual(scope.checks.find(({ name }) => name === 'Approval before find_invoice').observed, [{
+    protectedCall: 2, reason: 'No matching approval completed before the protected call started',
+  }]);
 });

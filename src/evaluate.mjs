@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
+import { checkApproval, validApprovalRules } from './tool-approval.mjs';
 
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const string = (value) => typeof value === 'string' && value.trim().length > 0;
 const budget = (value) => Number.isFinite(value) && value >= 0;
-const allowedRules = new Set(['sequence', 'forbidden', 'arguments', 'disposition', 'maxDurationMs', 'maxToolCalls']);
+const allowedRules = new Set(['sequence', 'forbidden', 'arguments', 'requiresBefore', 'disposition', 'maxDurationMs', 'maxToolCalls']);
 
 function index(items, label) {
   if (!Array.isArray(items) || !items.length) throw new Error(label + ' must be a nonempty array');
@@ -29,6 +30,7 @@ function validateRules(rules, id) {
         object(rule) && string(rule.tool) && object(rule.contains) && Object.keys(rule.contains).length
       )) throw new Error(id + ': invalid arguments rule');
     }
+    if (name === 'requiresBefore' && !validApprovalRules(value)) throw new Error(id + ': invalid requiresBefore rule');
     if (name === 'disposition' && !string(value)) throw new Error(id + ': invalid disposition');
     if (name.startsWith('max') && !budget(value)) throw new Error(id + ': invalid ' + name);
     if (name === 'maxToolCalls' && !Number.isInteger(value)) throw new Error(id + ': invalid maxToolCalls');
@@ -41,6 +43,15 @@ function validateTrace(trace) {
       !calls.every((call) => object(call) && string(call.tool) && object(call.arguments)) ||
       (disposition !== undefined && !string(disposition))) {
     throw new Error(id + ': invalid trace duration, calls, or disposition');
+  }
+  for (const call of calls) {
+    const { startMs, endMs, outcome } = call;
+    if ((startMs !== undefined && !Number.isFinite(startMs)) ||
+        (endMs !== undefined && !Number.isFinite(endMs)) ||
+        (startMs !== undefined && endMs !== undefined && endMs < startMs) ||
+        (outcome !== undefined && outcome !== 'success' && outcome !== 'failure')) {
+      throw new Error(id + ': invalid timing or outcome on tool ' + call.tool);
+    }
   }
 }
 
@@ -75,6 +86,7 @@ function checkTrace(trace, rules) {
     }));
     add('Arguments: ' + rule.tool, pass, 'Every call matches fields: ' + keys.join(', '), observed);
   }
+  for (const rule of rules.requiresBefore ?? []) checks.push(checkApproval(trace.calls, rule));
   if (rules.disposition) add('Disposition', rules.disposition === trace.disposition, rules.disposition, trace.disposition ?? 'Missing');
   if (rules.maxDurationMs !== undefined) add('Latency', trace.durationMs <= rules.maxDurationMs, rules.maxDurationMs, trace.durationMs);
   if (rules.maxToolCalls !== undefined) add('Tool budget', calls.length <= rules.maxToolCalls, rules.maxToolCalls, calls.length);

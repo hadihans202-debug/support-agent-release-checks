@@ -16,7 +16,9 @@ function attributes(entries = []) {
 }
 
 function nanos(value) {
-  if (!/^\d+$/.test(value ?? '')) throw new Error('OTLP spans require Unix nanosecond timestamps');
+  if ((typeof value !== 'string' && !Number.isSafeInteger(value)) || !/^\d+$/.test(value)) {
+    throw new Error('OTLP spans require lossless Unix nanosecond timestamps');
+  }
   return BigInt(value);
 }
 
@@ -70,10 +72,23 @@ export function fromOtlp(payload) {
         let args = tool['gen_ai.tool.call.arguments'] ?? {};
         if (typeof args === 'string') args = JSON.parse(args);
         if (!object(args)) throw new Error('OTLP tool arguments must be a JSON object');
-        return { tool: tool['gen_ai.tool.name'], arguments: args, start: nanos(span.startTimeUnixNano) };
+        const callStart = nanos(span.startTimeUnixNano);
+        const callEnd = span.endTimeUnixNano == null ? undefined : nanos(span.endTimeUnixNano);
+        if (callEnd !== undefined && callEnd < callStart) throw new Error('OTLP tool ends before it starts');
+        const outcome = tool['release_checks.tool.outcome'];
+        return {
+          start: callStart,
+          call: {
+            tool: tool['gen_ai.tool.name'],
+            arguments: args,
+            startMs: Number(callStart - start) / 1e6,
+            ...(callEnd === undefined ? {} : { endMs: Number(callEnd - start) / 1e6 }),
+            ...(outcome === undefined ? {} : { outcome }),
+          },
+        };
       })
       .sort((left, right) => left.start < right.start ? -1 : left.start > right.start ? 1 : 0)
-      .map(({ tool, arguments: args }) => ({ tool, arguments: args }));
+      .map(({ call }) => call);
     traces.push({
       id: attrs['release_checks.case.id'],
       disposition: attrs['release_checks.disposition'],

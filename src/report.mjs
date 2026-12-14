@@ -2,8 +2,20 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const present = (value) => typeof value === 'string' ? value : JSON.stringify(value);
 
+function renderObserved(value) {
+  if (!Array.isArray(value) || !value.length ||
+      !value.every((entry) => Number.isInteger(entry?.protectedCall))) return escape(present(value));
+  return `<ul class="approval-evidence">${value.map((entry) => {
+    const decision = entry.approvalCall === undefined ? '' : ' · approval call #' + entry.approvalCall;
+    const age = entry.ageMs === undefined ? '' : ' · ' + Number(entry.ageMs.toPrecision(9)) + ' ms earlier';
+    return `<li><strong>Tool call #${entry.protectedCall}</strong> · ${escape(
+      (entry.reason ?? 'Approved') + decision + age
+    )}</li>`;
+  }).join('')}</ul>`;
+}
+
 function renderChecks(checks) {
-  return `<dl>${checks.map((check) => `<dt><span class="${check.pass ? 'good' : 'bad'}">${check.pass ? 'Pass' : 'Fail'}</span> · ${escape(check.name)}</dt><dd>Expected ${escape(present(check.expected))}<br>Observed ${escape(present(check.observed))}</dd>`).join('')}</dl>`;
+  return `<dl>${checks.map((check) => `<dt><span class="${check.pass ? 'good' : 'bad'}">${check.pass ? 'Pass' : 'Fail'}</span> · ${escape(check.name)}</dt><dd>Expected ${escape(present(check.expected))}<br>Observed ${renderObserved(check.observed)}</dd>`).join('')}</dl>`;
 }
 
 export function renderReport(report) {
@@ -32,6 +44,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(40px,7vw,76px);letter-spacing:-.075em;line-h
 .filters{display:flex;flex-wrap:wrap;gap:6px}button{background:transparent;color:var(--muted);border:1px solid var(--border);padding:8px 10px;cursor:pointer}
 button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}summary:focus-visible,button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
 details{background:var(--card);border:1px solid var(--border);margin-bottom:7px}summary{cursor:pointer;padding:14px 16px}summary>span:last-child{float:right;margin-left:9px}summary small{color:var(--muted);margin-left:6px}dl{padding:0 16px;margin:0}dd{margin:0 0 12px;color:var(--muted);overflow-wrap:anywhere;font-size:14px}dt{font-weight:700}
+.approval-evidence{margin:5px 0 0;padding:0 0 0 22px}
 @media(max-width:620px){main{padding:22px 14px 40px}.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:14px}summary>span:last-child{float:none;display:block;margin-left:0}header .mono{display:none}}
 </style>
 <main>
