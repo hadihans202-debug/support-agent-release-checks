@@ -2,6 +2,26 @@
 
 A release gate for tool-using support agents. Compare a prompt or model candidate against a baseline and inspect the failing tool calls before shipping.
 
+## Quick start
+
+From the repository root, run these commands with Node.js 22 or newer. No installation or credentials are needed.
+
+```sh
+node --test
+node release-checks.mjs --suite examples/support-suite.json --baseline examples/baseline.json --candidate examples/release-ready.json
+node release-checks.mjs --suite examples/support-suite.json --baseline examples/baseline.json --candidate examples/candidate.json --html report.html --json report.json --junit results.xml
+```
+
+Expect **GO** (10/10, exit 0) first. The last command deliberately returns **HOLD** (7/10, exit 1) after writing all three reports. Open `report.html` locally and filter by regression to inspect the three failures. Invalid inputs and configuration exit **2**.
+
+## Publish test results in CI
+
+Use `--junit results.xml` to send individual case results to a JUnit-compatible test viewer. Configure your CI job to collect the XML even on failure. The [verification workflow](.github/workflows/verify.yml) checks the XML and uploads it with the HTML report.
+
+Each scenario ID gets one test case. A failure includes every failed check with expected and observed evidence. Repeated captures include the failing run numbers. The suite properties record the release verdict, minimum pass rate, critical failures, regressions and intermittent cases.
+
+Use the CLI exit code for the release decision. A permissive `minPassRate` can allow GO with failed noncritical cases that also failed in the baseline. JUnit still shows those failures. Give each report a separate file path.
+
 ![Screenshot of the sample report](preview.png)
 
 [Release report](demo.html) · [Repeatability report](repeatability.html) · [Support QA suite](examples/support-suite.json)
@@ -11,18 +31,6 @@ A release gate for tool-using support agents. Compare a prompt or model candidat
 An agent can promise to escalate a refund and still call the refund tool. Agent Release Checks evaluates the tool calls alongside the final disposition. The support suite also covers account scoping, verification, consent, duplicated tickets, and voice handoff latency.
 
 The failing sample passes **7 of 10** scenarios. It issues a forbidden refund, starts an invoice lookup while identity verification is still in flight, and misses a voice handoff budget. One separate retry case improves. The candidate receives **HOLD**. The repaired sample receives **GO** with **10 of 10** passing. All sample traces are synthetic.
-
-## Quick start
-
-Requires Node.js 22+. The runner has zero dependencies.
-
-```sh
-node --test
-node release-checks.mjs --suite examples/support-suite.json --baseline examples/baseline.json --candidate examples/candidate.json --html report.html --json report.json
-node release-checks.mjs --suite examples/support-suite.json --baseline examples/baseline.json --candidate examples/release-ready.json
-```
-
-The first evaluation exits **1** after writing its report. The second exits **0**. Invalid inputs and configuration exit **2**. The HTML is self-contained. You can open it in a browser and filter failed, fixed, and regressed cases.
 
 ## Check repeatability
 

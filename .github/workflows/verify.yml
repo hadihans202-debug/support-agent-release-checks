@@ -20,8 +20,9 @@ jobs:
         shell: bash
         run: |
           status=0
-          node release-checks.mjs --suite examples/support-suite.json --candidate examples/candidate.json --baseline examples/baseline.json --html regression.html || status=$?
+          node release-checks.mjs --suite examples/support-suite.json --candidate examples/candidate.json --baseline examples/baseline.json --html regression.html --junit regression.xml || status=$?
           test "$status" -eq 1
+          python3 -c 'import xml.etree.ElementTree as ET; root = ET.parse("regression.xml"); assert len(root.findall("testcase")) == 10 and len(root.findall("testcase/failure")) == 3'
       - name: Clear the repaired candidate
         run: node release-checks.mjs --suite examples/support-suite.json --candidate examples/release-ready.json --baseline examples/baseline.json
       - name: Catch intermittent regressions across captures
@@ -36,5 +37,6 @@ jobs:
           name: regression-report-node-${{ matrix.node }}
           path: |
             regression.html
+            regression.xml
             repeatability.html
           if-no-files-found: error
